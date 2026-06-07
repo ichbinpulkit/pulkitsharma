@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Pulkit Sharma — Berechnungsingenieur | FEM · MKS · CFD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:ital,wght@0,300;0,400;0,600;0,700;1,300&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #f0f4f8;
+  --paper:     #e8eef5;
+  --grid-maj:  rgba(90,130,180,0.18);
+  --grid-min:  rgba(90,130,180,0.08);
+  --blue:      #1a4a8a;
+  --blue-mid:  #2d6bbf;
+  --blue-lt:   #4e8fd4;
+  --accent:    #d94f2b;
+  --ink:       #0d1f3c;
+  --ink-mid:   #2c3f5e;
+  --ink-lt:    #5a718a;
+  --border:    rgba(26,74,138,0.3);
+  --border-hv: rgba(26,74,138,0.7);
+  --mono:      'Share Tech Mono', monospace;
+  --body:      'Barlow', sans-serif;
+  --cond:      'Barlow Condensed', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--body);
+  background-color: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+  /* Blueprint grid */
+  background-image:
+    linear-gradient(var(--grid-maj) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-maj) 1px, transparent 1px),
+    linear-gradient(var(--grid-min) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-min) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+/* ── NAV / TITLE BLOCK ─────────────────────────────── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: var(--blue);
+  border-bottom: 3px solid var(--accent);
+  display: flex; align-items: stretch;
+  font-family: var(--mono);
+}
+.nav-id {
+  background: var(--ink);
+  color: #fff;
+  padding: 0 28px;
+  display: flex; align-items: center;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  border-right: 2px solid var(--accent);
+  white-space: nowrap;
+}
+.nav-id span { color: var(--accent); margin-right: 8px; }
+.nav-links {
+  display: flex; align-items: center;
+  gap: 0; list-style: none; padding: 0 12px; flex: 1;
+}
+.nav-links li { height: 100%; display: flex; align-items: center; }
+.nav-links a {
+  display: flex; align-items: center; height: 100%;
+  padding: 0 16px;
+  font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: rgba(255,255,255,0.65);
+  text-decoration: none;
+  border-right: 1px solid rgba(255,255,255,0.1);
+  transition: background 0.15s, color 0.15s;
+}
+.nav-links a:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.nav-status {
+  margin-left: auto;
+  padding: 0 20px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; color: rgba(255,255,255,0.5);
+}
+.status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #4caf50;
+  animation: blink 2s infinite;
+}
+@keyframes blink {
+  0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+/* ── DRAWING FRAME ──────────────────────────────────── */
+.drawing-sheet {
+  margin: 80px 32px 32px;
+  background: var(--paper);
+  border: 2px solid var(--blue);
+  position: relative;
+  box-shadow: 4px 4px 0 rgba(26,74,138,0.2), 8px 8px 0 rgba(26,74,138,0.08);
+}
+
+/* Corner marks */
+.drawing-sheet::before, .drawing-sheet::after {
+  content: '';
+  position: absolute;
+  width: 20px; height: 20px;
+  border-color: var(--blue-mid);
+  border-style: solid;
+}
+.drawing-sheet::before {
+  top: -1px; left: -1px;
+  border-width: 2px 0 0 2px;
+}
+.drawing-sheet::after {
+  bottom: -1px; right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+/* Title block (bottom bar like a real drawing) */
+.title-block {
+  border-top: 2px solid var(--blue);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+}
+.tb-cell {
+  border-right: 1px solid var(--border);
+  padding: 8px 14px;
+}
+.tb-cell:last-child { border-right: none; }
+.tb-label {
+  font-family: var(--mono);
+  font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--ink-lt); margin-bottom: 3px;
+}
+.tb-value {
+  font-family: var(--mono);
+  font-size: 12px; color: var(--ink); letter-spacing: 0.05em;
+}
+.tb-value.accent { color: var(--accent); }
+
+/* ── HERO SECTION ───────────────────────────────────── */
+.hero {
+  padding: 60px 60px 0;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 60px;
+  align-items: start;
+}
+
+/* Callout box — like a drawing annotation */
+.annotation-box {
+  position: relative;
+  border: 1.5px solid var(--blue);
+  padding: 32px 36px;
+  background: rgba(255,255,255,0.6);
+}
+.annotation-box::before {
+  content: attr(data-ref);
+  position: absolute;
+  top: -11px; left: 16px;
+  background: var(--blue);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9px; letter-spacing: 0.2em;
+  padding: 2px 8px;
+}
+
+.hero-ref {
+  font-family: var(--mono);
+  font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--blue-lt); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.hero-ref::before { content: '▶'; font-size: 8px; color: var(--accent); }
+
+.hero-name {
+  font-family: var(--cond);
+  font-size: clamp(42px, 5.5vw, 72px);
+  font-weight: 700;
+  line-height: 0.92;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+.hero-name .line2 {
+  color: var(--blue);
+  display: block;
+}
+
+.hero-headline {
+  font-family: var(--mono);
+  font-size: 12px; letter-spacing: 0.1em;
+  color: var(--ink-lt); margin: 18px 0 28px;
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  line-height: 1.8;
+}
+
+.spec-table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+.spec-table td {
+  font-family: var(--mono);
+  font-size: 11px; padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+  color: var(--ink-mid);
+  vertical-align: top;
+}
+.spec-table td:first-child {
+  color: var(--blue); letter-spacing: 0.1em; text-transform: uppercase;
+  width: 120px; padding-right: 12px;
+}
+.spec-table td:last-child { color: var(--ink); }
+
+.hero-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn {
+  font-family: var(--mono);
+  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 10px 20px;
+  text-decoration: none; cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.btn-solid {
+  background: var(--blue); color: #fff;
+  border: 1.5px solid var(--blue);
+}
+.btn-solid:hover { background: var(--ink); border-color: var(--ink); }
+.btn-outline {
+  background: transparent; color: var(--blue);
+  border: 1.5px solid var(--blue);
+}
+.btn-outline:hover { background: var(--blue); color: #fff; }
+
+/* Right: data panel */
+.data-panel {
+  border: 1.5px solid var(--blue);
+  font-family: var(--mono);
+}
+.dp-header {
+  background: var(--blue); color: #fff;
+  padding: 8px 14px;
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.dp-header span { opacity: 0.5; }
+.dp-row {
+  display: flex; border-bottom: 1px solid var(--border);
+}
+.dp-row:last-child { border-bottom: none; }
+.dp-key {
+  background: rgba(26,74,138,0.06);
+  width: 110px; flex-shrink: 0;
+  padding: 10px 12px;
+  font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--blue); border-right: 1px solid var(--border);
+  display: flex; align-items: center;
+}
+.dp-val {
+  padding: 10px 12px;
+  font-size: 11px; color: var(--ink);
+  line-height: 1.5;
+}
+.dp-val.green { color: #1b7a3e; }
+.dp-val.accent { color: var(--accent); font-weight: 600; }
+
+/* Stats strip */
+.stats-strip {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  border-top: 2px solid var(--border); margin-top: 40px;
+}
+.stat-cell {
+  padding: 20px 24px;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+.stat-cell:last-child { border-right: none; }
+.stat-num {
+  font-family: var(--cond);
+  font-size: 48px; font-weight: 700; line-height: 1;
+  color: var(--blue); letter-spacing: -0.02em;
+}
+.stat-unit {
+  font-family: var(--mono); font-size: 12px; color: var(--blue-lt);
+  margin-left: 2px;
+}
+.stat-label {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em;
+  text-transform: uppercase; color: var(--ink-lt); margin-top: 4px;
+}
+.stat-ref {
+  position: absolute; top: 8px; right: 10px;
+  font-family: var(--mono); font-size: 9px; color: var(--border);
+}
+
+/* ── SECTION WRAPPER ────────────────────────────────── */
+.section {
+  padding: 48px 60px;
+  border-top: 1px solid var(--border);
+  position: relative;
+}
+
+.section-head {
+  display: flex; align-items: flex-start; gap: 20px;
+  margin-bottom: 36px;
+}
+.section-num {
+  font-family: var(--mono);
+  font-size: 11px; color: var(--accent); letter-spacing: 0.1em;
+  padding-top: 4px; flex-shrink: 0; width: 40px;
+}
+.section-title {
+  font-family: var(--cond);
+  font-size: 28px; font-weight: 700; color: var(--ink);
+  letter-spacing: 0.02em; text-transform: uppercase;
+  line-height: 1;
+}
+.section-title small {
+  display: block; font-size: 11px; font-weight: 400;
+  font-family: var(--mono); color: var(--ink-lt);
+  letter-spacing: 0.15em; margin-top: 4px; text-transform: none;
+}
+.section-rule {
+  flex: 1; height: 1px; background: var(--blue);
+  margin-top: 14px; position: relative;
+}
+.section-rule::after {
+  content: ''; position: absolute; right: 0; top: -4px;
+  width: 9px; height: 9px; border: 1.5px solid var(--blue);
+  transform: rotate(45deg); background: var(--paper);
+}
+
+/* ── SKILLS ─────────────────────────────────────────── */
+.skills-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+}
+.skill-card {
+  border: 1.5px solid var(--border);
+  background: rgba(255,255,255,0.5);
+  position: relative;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  overflow: hidden;
+}
+.skill-card:hover {
+  border-color: var(--blue);
+  box-shadow: 3px 3px 0 rgba(26,74,138,0.15);
+}
+.skill-card::after {
+  content: attr(data-code);
+  position: absolute; bottom: 8px; right: 10px;
+  font-family: var(--mono); font-size: 9px;
+  color: var(--border); letter-spacing: 0.1em;
+}
+.sc-header {
+  background: var(--blue); padding: 8px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sc-title {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #fff;
+}
+.sc-icon { font-size: 10px; color: rgba(255,255,255,0.4); font-family: var(--mono); }
+.sc-body { padding: 16px; }
+.sc-desc {
+  font-size: 13px; color: var(--ink-mid); line-height: 1.65;
+  margin-bottom: 14px; font-weight: 300;
+}
+.sc-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.sc-tag {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+  padding: 3px 8px;
+  border: 1px solid var(--border); color: var(--blue);
+  background: rgba(26,74,138,0.05);
+}
+
+/* ── TIMELINE ───────────────────────────────────────── */
+.timeline { padding-left: 40px; position: relative; }
+.timeline::before {
+  content: ''; position: absolute; left: 10px; top: 0; bottom: 0;
+  width: 1px;
+  background: repeating-linear-gradient(
+    to bottom, var(--blue) 0, var(--blue) 6px, transparent 6px, transparent 12px
+  );
+}
+.tl-item {
+  position: relative; margin-bottom: 40px;
+  opacity: 0; transform: translateX(-16px);
+  transition: opacity 0.5s, transform 0.5s;
+}
+.tl-item.visible { opacity: 1; transform: none; }
+.tl-item:last-child { margin-bottom: 0; }
+.tl-item::before {
+  content: '◆';
+  position: absolute; left: -34px; top: 3px;
+  font-size: 12px; color: var(--accent);
+  line-height: 1;
+}
+.tl-frame {
+  border: 1.5px solid var(--border);
+  background: rgba(255,255,255,0.55);
+  position: relative;
+  transition: border-color 0.2s;
+}
+.tl-item:hover .tl-frame { border-color: var(--blue); }
+.tl-top {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(26,74,138,0.04);
+}
+.tl-company {
+  font-family: var(--cond); font-size: 16px; font-weight: 700;
+  color: var(--ink); letter-spacing: 0.04em; text-transform: uppercase;
+}
+.tl-date {
+  font-family: var(--mono); font-size: 10px; color: var(--accent);
+  letter-spacing: 0.12em; white-space: nowrap;
+}
+.tl-role-bar {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(26,74,138,0.03);
+}
+.tl-role {
+  font-family: var(--mono); font-size: 11px; color: var(--blue-lt);
+  letter-spacing: 0.1em;
+}
+.tl-loc {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-lt);
+  float: right; letter-spacing: 0.08em;
+}
+.tl-body { padding: 14px 16px; }
+.tl-desc {
+  font-size: 13px; color: var(--ink-mid); line-height: 1.7;
+  font-weight: 300; margin-bottom: 12px; max-width: 640px;
+}
+.tl-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tl-tag {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+  padding: 3px 8px; border: 1px solid var(--border);
+  color: var(--blue); background: rgba(26,74,138,0.04);
+}
+
+/* ── TOOLS MATRIX ───────────────────────────────────── */
+.tools-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+  border: 1.5px solid var(--blue);
+}
+.tool-cell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px;
+  position: relative; overflow: hidden;
+  transition: background 0.15s;
+  cursor: default;
+}
+.tool-cell:hover { background: rgba(26,74,138,0.06); }
+.tool-cell:nth-child(4n) { border-right: none; }
+.tool-cell:nth-last-child(-n+4) { border-bottom: none; }
+.tool-cat-strip {
+  font-family: var(--mono); font-size: 8px; letter-spacing: 0.18em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 4px;
+}
+.tool-name-txt {
+  font-family: var(--mono); font-size: 12px; color: var(--ink);
+  letter-spacing: 0.03em;
+}
+.tool-bar {
+  height: 2px; background: var(--border); margin-top: 8px; overflow: hidden;
+}
+.tool-fill {
+  height: 100%; background: var(--blue-mid);
+  transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── PROJECTS ───────────────────────────────────────── */
+.projects-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.project-card {
+  border: 1.5px solid var(--border);
+  background: rgba(255,255,255,0.5);
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.project-card:hover {
+  border-color: var(--blue);
+  box-shadow: 3px 3px 0 rgba(26,74,138,0.12);
+}
+.pc-head {
+  background: rgba(26,74,138,0.06);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.pc-ref { font-family: var(--mono); font-size: 9px; color: var(--accent); letter-spacing: 0.15em; }
+.pc-date { font-family: var(--mono); font-size: 9px; color: var(--ink-lt); letter-spacing: 0.1em; }
+.pc-body { padding: 16px; }
+.pc-title {
+  font-family: var(--cond); font-size: 15px; font-weight: 700;
+  color: var(--ink); text-transform: uppercase; letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.pc-desc { font-size: 13px; color: var(--ink-mid); line-height: 1.65; font-weight: 300; }
+
+/* ── EDUCATION ──────────────────────────────────────── */
+.edu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.edu-card {
+  border: 1.5px solid var(--border);
+  background: rgba(255,255,255,0.5);
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.edu-card:hover { border-color: var(--blue); }
+.edu-header {
+  background: var(--ink); color: #fff;
+  padding: 8px 14px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em;
+  text-transform: uppercase;
+  display: flex; justify-content: space-between;
+}
+.edu-header span { color: rgba(255,255,255,0.45); }
+.edu-body { padding: 16px; }
+.edu-degree {
+  font-family: var(--cond); font-size: 16px; font-weight: 700;
+  color: var(--blue); text-transform: uppercase; letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.edu-inst { font-family: var(--mono); font-size: 10px; color: var(--ink-lt); margin-bottom: 12px; letter-spacing: 0.08em; }
+.edu-detail { font-size: 12px; color: var(--ink-mid); line-height: 1.65; font-weight: 300; }
+
+/* ── CERTS & LANGUAGES ──────────────────────────────── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+
+.cert-table { border: 1.5px solid var(--blue); width: 100%; border-collapse: collapse; }
+.cert-table tr { border-bottom: 1px solid var(--border); }
+.cert-table tr:last-child { border-bottom: none; }
+.cert-table td {
+  padding: 9px 13px;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink); vertical-align: middle;
+}
+.cert-table td:first-child {
+  width: 20px; color: var(--accent); font-size: 10px; border-right: 1px solid var(--border);
+  text-align: center;
+}
+.cert-table td:last-child {
+  font-size: 9px; color: var(--ink-lt); text-align: right;
+  border-left: 1px solid var(--border); white-space: nowrap;
+}
+.cert-header td {
+  background: var(--blue); color: #fff; font-size: 9px; letter-spacing: 0.18em;
+}
+.cert-header td:first-child, .cert-header td:last-child {
+  border-color: rgba(255,255,255,0.2);
+}
+
+.lang-panel { border: 1.5px solid var(--blue); }
+.lang-row {
+  display: flex; border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+.lang-row:last-child { border-bottom: none; }
+.lang-name-cell {
+  width: 120px; flex-shrink: 0;
+  padding: 12px 14px;
+  font-family: var(--mono); font-size: 12px; color: var(--ink);
+  border-right: 1px solid var(--border);
+}
+.lang-level-cell {
+  flex: 1; padding: 12px 14px;
+}
+.lang-bar {
+  height: 4px; background: var(--border); border-radius: 0; overflow: hidden; margin-bottom: 4px;
+}
+.lang-fill { height: 100%; background: var(--blue-mid); transition: width 1.2s ease; }
+.lang-label {
+  font-family: var(--mono); font-size: 9px; color: var(--ink-lt); letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lang-pct {
+  width: 40px; flex-shrink: 0; padding: 12px 14px;
+  font-family: var(--mono); font-size: 11px; color: var(--accent);
+  text-align: right; border-left: 1px solid var(--border);
+}
+
+/* ── CONTACT / TERMINAL ─────────────────────────────── */
+.terminal {
+  border: 1.5px solid var(--blue);
+  background: var(--ink);
+  margin: 0 60px 60px;
+  font-family: var(--mono);
+}
+.term-bar {
+  background: #000;
+  padding: 8px 16px;
+  display: flex; align-items: center; gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.term-dot { width: 10px; height: 10px; border-radius: 50%; }
+.term-body { padding: 32px 36px; }
+.term-prompt {
+  color: #4e8fd4; font-size: 13px; margin-bottom: 6px;
+}
+.term-prompt span { color: var(--accent); }
+.term-output { color: rgba(255,255,255,0.75); font-size: 13px; line-height: 1.9; }
+.term-output a { color: #64b5f6; text-decoration: none; border-bottom: 1px solid rgba(100,181,246,0.3); }
+.term-output a:hover { color: #fff; border-color: #fff; }
+.term-output .highlight { color: #4caf50; }
+.term-output .dim { color: rgba(255,255,255,0.3); }
+.term-cursor {
+  display: inline-block; width: 9px; height: 14px;
+  background: #4e8fd4; vertical-align: middle; margin-left: 2px;
+  animation: cursor-blink 1s steps(1) infinite;
+}
+@keyframes cursor-blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+.contact-btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.btn-term {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+  padding: 10px 20px; text-decoration: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px;
+  transition: all 0.15s;
+  text-transform: uppercase;
+}
+.btn-term-fill { background: #4e8fd4; color: #fff; border: 1.5px solid #4e8fd4; }
+.btn-term-fill:hover { background: #fff; color: var(--ink); border-color: #fff; }
+.btn-term-out { background: transparent; color: rgba(255,255,255,0.6); border: 1.5px solid rgba(255,255,255,0.25); }
+.btn-term-out:hover { border-color: rgba(255,255,255,0.7); color: #fff; }
+
+/* ── WATERMARK / FOLD MARKS ─────────────────────────── */
+.fold-h {
+  height: 1px; margin: 0;
+  background: repeating-linear-gradient(
+    to right, var(--grid-maj) 0, var(--grid-maj) 4px, transparent 4px, transparent 10px
+  );
+}
+
+/* ── ANIMATIONS ─────────────────────────────────────── */
+@keyframes fadeIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+.hero { animation: fadeIn 0.7s ease both; }
+
+/* ── RESPONSIVE ─────────────────────────────────────── */
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; }
+  .skills-grid { grid-template-columns: 1fr 1fr; }
+  .tools-grid { grid-template-columns: 1fr 1fr; }
+  .edu-grid { grid-template-columns: 1fr; }
+  .two-col { grid-template-columns: 1fr; }
+  .projects-grid { grid-template-columns: 1fr; }
+  .section { padding: 36px 24px; }
+  .hero { padding: 36px 24px 0; }
+  .terminal { margin: 0 16px 32px; }
+  .drawing-sheet { margin: 72px 12px 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-id"><span>DOC:</span>PS-2026-PROFILE-R1</div>
+  <ul class="nav-links">
+    <li><a href="#expertise">01 — Expertise</a></li>
+    <li><a href="#experience">02 — Erfahrung</a></li>
+    <li><a href="#tools">03 — Tools</a></li>
+    <li><a href="#projects">04 — Projekte</a></li>
+    <li><a href="#education">05 — Ausbildung</a></li>
+    <li><a href="#contact">06 — Kontakt</a></li>
+  </ul>
+  <div class="nav-status"><div class="status-dot"></div>AKTIV SUCHEND</div>
+</nav>
+
+<!-- DRAWING SHEET -->
+<div class="drawing-sheet">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div>
+      <div class="annotation-box" data-ref="IDENT · REV.1">
+        <div class="hero-ref">Berechnungsingenieur / CAE Engineer</div>
+        <h1 class="hero-name">
+          Pulkit
+          <span class="line2">Sharma</span>
+        </h1>
+        <p class="hero-headline">
+          Konstruktion komplexer Systeme<br>
+          für Bahn · Luftfahrt · Automotive<br>
+          FEM · MKS · CFD · CAD
+        </p>
+        <table class="spec-table">
+          <tr><td>Standort</td><td>Leipzig, Sachsen, DE</td></tr>
+          <tr><td>Mobilität</td><td>Deutschlandweit umzugsbereit · Kl. B</td></tr>
+          <tr><td>Abschluss</td><td>M.Eng. Maschinenbau — HS Hof</td></tr>
+          <tr><td>Sprachen</td><td>DE (C1) · EN (professionell) · HI (Muttersprache)</td></tr>
+          <tr><td>Status</td><td style="color:#1b7a3e;">■ Offen für Angebote</td></tr>
+        </table>
+        <div class="hero-btns">
+          <a href="#contact" class="btn btn-solid">▶ Kontakt aufnehmen</a>
+          <a href="#experience" class="btn btn-outline">↓ Werdegang</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data panel -->
+    <div>
+      <div class="data-panel">
+        <div class="dp-header">Kenndaten <span>SHEET 1/1</span></div>
+        <div class="dp-row">
+          <div class="dp-key">Erfahrung</div>
+          <div class="dp-val accent">2+ Jahre MKS/FEM</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">Software</div>
+          <div class="dp-val">MSC Adams Car · ANSYS · Abaqus · CATIA V5</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">Methoden</div>
+          <div class="dp-val">FEM · MKS · CFD · Betriebsfestigkeit · NVH</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">Branchen</div>
+          <div class="dp-val">Automotive · Bahn · Luftfahrt</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">OEM-Erfahrung</div>
+          <div class="dp-val green">■ Ja — FES Zwickau (Tier-1)</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">KI / Python</div>
+          <div class="dp-val green">■ Ja — Fahrwerksprojekt FES</div>
+        </div>
+        <div class="dp-row">
+          <div class="dp-key">E-Mail</div>
+          <div class="dp-val"><a href="mailto:ichbinpulkit@gmail.com" style="color:var(--blue-mid);text-decoration:none">ichbinpulkit@gmail.com</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-strip">
+    <div class="stat-cell">
+      <div class="stat-ref">REF-01</div>
+      <div class="stat-num">2<span class="stat-unit">yr+</span></div>
+      <div class="stat-label">MKS / FEM Industrie</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-ref">REF-02</div>
+      <div class="stat-num">12<span class="stat-unit">+</span></div>
+      <div class="stat-label">CAE-Softwaretools</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-ref">REF-03</div>
+      <div class="stat-num">3<span class="stat-unit">×</span></div>
+      <div class="stat-label">SAE BAJA Wettbewerbe</div>
+    </div>
+  </div>
+
+  <div class="fold-h"></div>
+
+  <!-- 01 EXPERTISE -->
+  <div class="section" id="expertise">
+    <div class="section-head">
+      <div class="section-num">01 —</div>
+      <div>
+        <div class="section-title">Fachkompetenzen
+          <small>// TECHNICAL SKILL MATRIX</small>
+        </div>
+      </div>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="skills-grid">
+      <div class="skill-card" data-code="SK-MKS-01">
+        <div class="sc-header"><span class="sc-title">Mehrkörpersimulation</span><span class="sc-icon">[MKS]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Aufbau und Pflege von MKS-Modellen nach OEM-Anforderungen, Modellvalidierung, statische Lastkollektive, Schnittlastenermittlung mit Abstimmbauteilen.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">MSC Adams Car</span>
+            <span class="sc-tag">Siemens NX MBS</span>
+            <span class="sc-tag">Kinematik</span>
+            <span class="sc-tag">K&amp;C</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-card" data-code="SK-FEM-02">
+        <div class="sc-header"><span class="sc-title">FEM &amp; Strukturanalyse</span><span class="sc-icon">[FEM]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Strukturmechanische Berechnungen von Fahrwerkskomponenten, Betriebsfestigkeit, Festigkeitsnachweise für Serien- und Entwicklungsprojekte.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">ANSYS Workbench</span>
+            <span class="sc-tag">Abaqus CAE</span>
+            <span class="sc-tag">LS-Dyna</span>
+            <span class="sc-tag">FEA</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-card" data-code="SK-CFD-03">
+        <div class="sc-header"><span class="sc-title">CFD &amp; Strömungsanalyse</span><span class="sc-icon">[CFD]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Numerische Strömungssimulation für thermische und aerodynamische Anwendungen — ergänzend zur strukturmechanischen Auslegung.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">CFD</span>
+            <span class="sc-tag">ANSYS Fluent</span>
+            <span class="sc-tag">Thermik</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-card" data-code="SK-FWK-04">
+        <div class="sc-header"><span class="sc-title">Fahrwerksentwicklung</span><span class="sc-icon">[FWK]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Auslegung und Optimierung von Fahrwerkskomponenten, NVH-Analysen, OEM-Zusammenarbeit und KI-gestützte Methoden im Fahrwerksbereich.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">Betriebsfestigkeit</span>
+            <span class="sc-tag">NVH</span>
+            <span class="sc-tag">Elastokinematik</span>
+            <span class="sc-tag">OEM</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-card" data-code="SK-CAD-05">
+        <div class="sc-header"><span class="sc-title">Konstruktion &amp; CAD</span><span class="sc-icon">[CAD]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Konstruktion und Optimierung von Maschinenbauteilen von der Konzeptphase bis zur Fertigungsvorbereitung in CATIA V5, SolidWorks und Siemens NX.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">CATIA V5</span>
+            <span class="sc-tag">SolidWorks</span>
+            <span class="sc-tag">Siemens NX</span>
+            <span class="sc-tag">Inventor</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-card" data-code="SK-PY-06">
+        <div class="sc-header"><span class="sc-title">Automatisierung &amp; KI</span><span class="sc-icon">[PY]</span></div>
+        <div class="sc-body">
+          <p class="sc-desc">Python-Automatisierung von Simulationsworkflows, Datensatzerstellung für KI-Projekte. MATLAB/Simulink für Regelung und Fahrdynamik. PID-Regler-Auslegung.</p>
+          <div class="sc-tags">
+            <span class="sc-tag">Python</span>
+            <span class="sc-tag">MATLAB</span>
+            <span class="sc-tag">Simulink</span>
+            <span class="sc-tag">PID</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fold-h"></div>
+
+  <!-- 02 EXPERIENCE -->
+  <div class="section" id="experience">
+    <div class="section-head">
+      <div class="section-num">02 —</div>
+      <div>
+        <div class="section-title">Berufserfahrung
+          <small>// WORK EXPERIENCE LOG</small>
+        </div>
+      </div>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-frame">
+          <div class="tl-top">
+            <span class="tl-company">GFI Gesellschaft für Ingenieurdienste mbH</span>
+            <span class="tl-date">12/2025 → LAUFEND</span>
+          </div>
+          <div class="tl-role-bar">
+            <span class="tl-role">KONSTRUKTEUR</span>
+            <span class="tl-loc">Dresden, DE</span>
+          </div>
+          <div class="tl-body">
+            <p class="tl-desc">Konstruktive Tätigkeit in einem Engineering-Dienstleistungsumfeld für Bahn, Luftfahrt und Automotive. Anwendung von CAD-Tools im industriellen Umfeld.</p>
+            <div class="tl-tags">
+              <span class="tl-tag">Konstruktion</span>
+              <span class="tl-tag">CAD</span>
+              <span class="tl-tag">Bahn / Luftfahrt / Automotive</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-frame">
+          <div class="tl-top">
+            <span class="tl-company">FES GmbH Fahrzeug-Entwicklung Sachsen</span>
+            <span class="tl-date">05/2024 → 05/2025</span>
+          </div>
+          <div class="tl-role-bar">
+            <span class="tl-role">ENTWICKLUNGSINGENIEUR FAHRWERK (MKS)</span>
+            <span class="tl-loc">Zwickau, DE</span>
+          </div>
+          <div class="tl-body">
+            <p class="tl-desc">Aufbau und Pflege von MKS-Modellen gemäß OEM-Anforderungen und abgestimmten Bauteilständen. Modellaktualisierung und Validierung. Ermittlung statischer Lastkollektive und Betriebsfestigkeitsbewertung. NVH-Analysen sowie KI-gestützte Methoden zur Fahrwerksanalyse mit Python-Automatisierung. Enge OEM-Zusammenarbeit.</p>
+            <div class="tl-tags">
+              <span class="tl-tag">MSC Adams Car</span>
+              <span class="tl-tag">MKS</span>
+              <span class="tl-tag">Betriebsfestigkeit</span>
+              <span class="tl-tag">NVH</span>
+              <span class="tl-tag">Python / KI</span>
+              <span class="tl-tag">OEM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-frame">
+          <div class="tl-top">
+            <span class="tl-company">FES GmbH — Masterarbeit</span>
+            <span class="tl-date">12/2023 → 05/2024</span>
+          </div>
+          <div class="tl-role-bar">
+            <span class="tl-role">MASTERARBEIT — NEIGEFAHRZEUGSIMULATION</span>
+            <span class="tl-loc">Zwickau, DE</span>
+          </div>
+          <div class="tl-body">
+            <p class="tl-desc">Dynamische Modellierung und Steuerung eines dreirädrigen Neigefahrzeugs mittels MKS. PID-Regelungsauslegung. Untersuchung der Auswirkungen von Neigetechnik auf Sicherheit und Komfort durch numerische Simulation und grafische Analyse.</p>
+            <div class="tl-tags">
+              <span class="tl-tag">MSC Adams</span>
+              <span class="tl-tag">PID-Regelung</span>
+              <span class="tl-tag">Fahrdynamik</span>
+              <span class="tl-tag">Neigetechnik</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-frame">
+          <div class="tl-top">
+            <span class="tl-company">FES GmbH — Werkstudent</span>
+            <span class="tl-date">03/2023 → 11/2023</span>
+          </div>
+          <div class="tl-role-bar">
+            <span class="tl-role">WERKSTUDENT — FAHRWERKENTWICKLUNG MKS</span>
+            <span class="tl-loc">Zwickau, DE</span>
+          </div>
+          <div class="tl-body">
+            <p class="tl-desc">Erste industrielle Praxiserfahrung in der Mehrkörpersimulation. Unterstützung laufender Fahrwerksentwicklungsprojekte.</p>
+            <div class="tl-tags">
+              <span class="tl-tag">MKS</span>
+              <span class="tl-tag">MSC Adams</span>
+              <span class="tl-tag">Fahrwerk</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-frame">
+          <div class="tl-top">
+            <span class="tl-company">Pragati Udyog — Praktikum</span>
+            <span class="tl-date">10/2018 → 05/2019</span>
+          </div>
+          <div class="tl-role-bar">
+            <span class="tl-role">PRAKTIKANT — KONSTRUKTION</span>
+            <span class="tl-loc">Bawal, Indien</span>
+          </div>
+          <div class="tl-body">
+            <p class="tl-desc">Bauteilkonstruktion und Migration der CAD-Software von AutoCAD auf SolidWorks. Verbesserung der Konstruktionsqualität und -effizienz.</p>
+            <div class="tl-tags">
+              <span class="tl-tag">SolidWorks</span>
+              <span class="tl-tag">AutoCAD</span>
+              <span class="tl-tag">Konstruktion</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fold-h"></div>
+
+  <!-- 03 TOOLS -->
+  <div class="section" id="tools">
+    <div class="section-head">
+      <div class="section-num">03 —</div>
+      <div>
+        <div class="section-title">Software &amp; Tools
+          <small>// CAE / CAD TOOL MATRIX</small>
+        </div>
+      </div>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="tools-grid" id="toolGrid">
+      <div class="tool-cell">
+        <div class="tool-cat-strip">MKS</div>
+        <div class="tool-name-txt">MSC Adams Car</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="90%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">FEM</div>
+        <div class="tool-name-txt">ANSYS Workbench</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="75%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">FEM</div>
+        <div class="tool-name-txt">Abaqus CAE</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="65%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">FEM / Crash</div>
+        <div class="tool-name-txt">LS-Dyna</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="50%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">CAD</div>
+        <div class="tool-name-txt">CATIA V5</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="80%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">CAD / MBS</div>
+        <div class="tool-name-txt">Siemens NX</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="65%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">CAD</div>
+        <div class="tool-name-txt">SolidWorks</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="75%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">CAD</div>
+        <div class="tool-name-txt">Autodesk Inventor</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="55%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">Regelung / Analyse</div>
+        <div class="tool-name-txt">MATLAB / Simulink</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="70%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">Scripting / KI</div>
+        <div class="tool-name-txt">Python</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="65%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">Numerik</div>
+        <div class="tool-name-txt">Scilab</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="45%"></div></div>
+      </div>
+      <div class="tool-cell">
+        <div class="tool-cat-strip">Dokumentation</div>
+        <div class="tool-name-txt">MS Office</div>
+        <div class="tool-bar"><div class="tool-fill" style="width:0" data-w="85%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fold-h"></div>
+
+  <!-- 04 PROJECTS -->
+  <div class="section" id="projects">
+    <div class="section-head">
+      <div class="section-num">04 —</div>
+      <div>
+        <div class="section-title">Projekte
+          <small>// PROJECT REGISTER</small>
+        </div>
+      </div>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="projects-grid">
+      <div class="project-card">
+        <div class="pc-head">
+          <span class="pc-ref">PROJ-001 · FES / HS HOF</span>
+          <span class="pc-date">2023–2024</span>
+        </div>
+        <div class="pc-body">
+          <div class="pc-title">Neigefahrzeug — MKS &amp; PID-Regelung</div>
+          <p class="pc-desc">Dynamische Modellierung und Steuerung eines dreirädrigen Neigefahrzeugs in MSC Adams. Implementierung einer PID-Regelung zur Optimierung von Sicherheit und Fahrkomfort. Numerische Simulationen und grafische Verhaltensanalysen.</p>
+        </div>
+      </div>
+
+      <div class="project-card">
+        <div class="pc-head">
+          <span class="pc-ref">PROJ-002 · FES ZWICKAU</span>
+          <span class="pc-date">2024–2025</span>
+        </div>
+        <div class="pc-body">
+          <div class="pc-title">KI-Projekt Fahrwerksanalyse</div>
+          <p class="pc-desc">Mitentwicklung eines KI-gestützten Systems zur Fahrwerksanalyse. Erstellung von Trainingsdatensätzen aus MKS-Simulationen. Python-Automatisierung des gesamten Simulations-Workflows zur Unterstützung maschineller Lernmethoden.</p>
+        </div>
+      </div>
+
+      <div class="project-card">
+        <div class="pc-head">
+          <span class="pc-ref">PROJ-003 · HOCHSCHULE HOF</span>
+          <span class="pc-date">2022–2023</span>
+        </div>
+        <div class="pc-body">
+          <div class="pc-title">Formula Student — Chassis &amp; FEM</div>
+          <p class="pc-desc">Team Hofspannung: Mechanisches Design und FEM-Simulationen für Fahrwerksbauteile des Formula-Student-Rennwagens. Festigkeit, Steifigkeit und Gewichtsoptimierung in SolidWorks und ANSYS.</p>
+        </div>
+      </div>
+
+      <div class="project-card">
+        <div class="pc-head">
+          <span class="pc-ref">PROJ-004 · SAE BAJA INDIA</span>
+          <span class="pc-date">2016–2017</span>
+        </div>
+        <div class="pc-body">
+          <div class="pc-title">SAE BAJA ATV — Head Designer</div>
+          <p class="pc-desc">Führende Designrolle (3× SAE BAJA). AIR 73 in der virtuellen Runde, Durchführung bis zum Dynamic Event. Konstruktion und Simulation des Geländefahrzeugs von der Berechnung bis zum Aufbau.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fold-h"></div>
+
+  <!-- 05 EDUCATION -->
+  <div class="section" id="education">
+    <div class="section-head">
+      <div class="section-num">05 —</div>
+      <div>
+        <div class="section-title">Ausbildung
+          <small>// ACADEMIC RECORD</small>
+        </div>
+      </div>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="edu-grid">
+      <div class="edu-card">
+        <div class="edu-header">M.ENG · 2022–2024 <span>HS HOF</span></div>
+        <div class="edu-body">
+          <div class="edu-degree">Master of Engineering</div>
+          <div class="edu-inst">Hochschule Hof — University of Applied Sciences</div>
+          <p class="edu-detail">Schwerpunkte: FEM, MKS, CFD, Energiesysteme. Masterarbeit: Dynamische Modellierung &amp; PID-Regelung eines dreirädrigen Neigefahrzeugs. Formula Student Team Hofspannung.</p>
+        </div>
+      </div>
+
+      <div class="edu-card">
+        <div class="edu-header">B.TECH · 2014–2018 <span>ARYA COLLEGE</span></div>
+        <div class="edu-body">
+          <div class="edu-degree">Bachelor of Technology</div>
+          <div class="edu-inst">Arya College of Engineering and IT</div>
+          <p class="edu-detail">Maschinenbau. Bachelorarbeit: Konstruktion &amp; Simulation eines Geländefahrzeugs. 2× SAE BAJA-Teilnehmer als Head Designer.</p>
+        </div>
+      </div>
+
+      <div class="edu-card">
+        <div class="edu-header">ZERTIFIKATE <span>LAUFEND</span></div>
+        <div class="edu-body">
+          <div class="edu-degree">Weiterbildungen</div>
+          <div class="edu-inst">MathWorks · ibb · Goethe Institut · Motorsport Eng.</div>
+          <p class="edu-detail">MATLAB &amp; Simulink Onramp (2025), CATIA V5-6 R2022 (2024), Deutsch B2 / C1 (2021), Motorsport Engineering Intro Course (2026).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Certs + Languages side by side -->
+    <div class="two-col" style="margin-top:28px;">
+      <div>
+        <table class="cert-table">
+          <tr class="cert-header">
+            <td>#</td><td>Zertifikat</td><td>Aussteller · Jahr</td>
+          </tr>
+          <tr><td>◆</td><td>CATIA V5-6 R2022 Basistraining</td><td>ibb · 2024</td></tr>
+          <tr><td>◆</td><td>MATLAB Onramp</td><td>MathWorks · 2025</td></tr>
+          <tr><td>◆</td><td>Simulink Onramp</td><td>MathWorks · 2025</td></tr>
+          <tr><td>◆</td><td>Deutschzertifikat C1 (CEFR)</td><td>Lang. Pantheon · 2021</td></tr>
+          <tr><td>◆</td><td>Deutschzertifikat B2</td><td>Goethe Institut · 2021</td></tr>
+          <tr><td>◆</td><td>Motorsport Engineering Intro</td><td>MSE Academy · 2026</td></tr>
+        </table>
+      </div>
+
+      <div>
+        <div class="lang-panel" id="langPanel">
+          <div class="lang-row">
+            <div class="lang-name-cell">Deutsch</div>
+            <div class="lang-level-cell">
+              <div class="lang-bar"><div class="tool-fill" style="width:0" data-w="80%"></div></div>
+              <div class="lang-label">Beruflich fließend — C1</div>
+            </div>
+            <div class="lang-pct">C1</div>
+          </div>
+          <div class="lang-row">
+            <div class="lang-name-cell">Englisch</div>
+            <div class="lang-level-cell">
+              <div class="lang-bar"><div class="tool-fill" style="width:0" data-w="92%"></div></div>
+              <div class="lang-label">Full professional proficiency</div>
+            </div>
+            <div class="lang-pct">C1+</div>
+          </div>
+          <div class="lang-row">
+            <div class="lang-name-cell">Hindi</div>
+            <div class="lang-level-cell">
+              <div class="lang-bar"><div class="tool-fill" style="width:0" data-w="100%"></div></div>
+              <div class="lang-label">Muttersprache</div>
+            </div>
+            <div class="lang-pct">C2</div>
+          </div>
+          <div class="lang-row">
+            <div class="lang-name-cell">Französisch</div>
+            <div class="lang-level-cell">
+              <div class="lang-bar"><div class="tool-fill" style="width:0" data-w="22%"></div></div>
+              <div class="lang-label">Grundkenntnisse — A2</div>
+            </div>
+            <div class="lang-pct">A2</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE BLOCK -->
+  <div class="title-block">
+    <div class="tb-cell">
+      <div class="tb-label">Dokument</div>
+      <div class="tb-value">PS-2026-PROFILE-R1</div>
+    </div>
+    <div class="tb-cell">
+      <div class="tb-label">Erstellt von</div>
+      <div class="tb-value">Pulkit Sharma, M.Eng.</div>
+    </div>
+    <div class="tb-cell">
+      <div class="tb-label">Datum</div>
+      <div class="tb-value">Juni 2026</div>
+    </div>
+    <div class="tb-cell" style="padding: 8px 20px; display:flex; flex-direction:column; justify-content:center;">
+      <div class="tb-label">Maßstab</div>
+      <div class="tb-value accent">1 : 1</div>
+    </div>
+  </div>
+
+</div><!-- /drawing-sheet -->
+
+<!-- 06 CONTACT — TERMINAL -->
+<div class="terminal" id="contact">
+  <div class="term-bar">
+    <div class="term-dot" style="background:#ff5f57"></div>
+    <div class="term-dot" style="background:#ffbd2e"></div>
+    <div class="term-dot" style="background:#28c840"></div>
+    <span style="font-family:var(--mono); font-size:11px; color:rgba(255,255,255,0.3); margin-left:12px;">contact.sh — pulkit.sharma@cae</span>
+  </div>
+  <div class="term-body">
+    <div class="term-prompt">pulkit@cae-station:~$ <span>./contact --open</span></div>
+    <div class="term-output">
+      <br>
+      Kontaktdaten laden...<br>
+      <br>
+      <span class="highlight">✓</span> Name       :  Pulkit Sharma, M.Eng.<br>
+      <span class="highlight">✓</span> Standort   :  Leipzig, Sachsen, Deutschland<br>
+      <span class="highlight">✓</span> E-Mail     :  <a href="mailto:ichbinpulkit@gmail.com">ichbinpulkit@gmail.com</a><br>
+      <span class="highlight">✓</span> LinkedIn   :  <a href="https://linkedin.com" target="_blank">linkedin.com/in/pulkit-sharma</a><br>
+      <span class="highlight">✓</span> Status     :  <span class="highlight">Aktiv suchend — offen für Angebote</span><br>
+      <span class="highlight">✓</span> Mobilität  :  Deutschlandweit umzugsbereit · Führerschein Kl. B<br>
+      <br>
+      <span class="dim">// Bevorzugte Rollen: Berechnungsingenieur (FEM/MKS/CFD), CAE Engineer,</span><br>
+      <span class="dim">// Konstrukteur — Automotive · Bahn · Luftfahrt · Maschinenbau</span><br>
+      <br>
+    </div>
+    <div class="term-prompt">pulkit@cae-station:~$ <span style="opacity:0.4">_</span><span class="term-cursor"></span></div>
+    <div class="contact-btns">
+      <a href="mailto:ichbinpulkit@gmail.com" class="btn-term btn-term-fill">✉ E-Mail senden</a>
+      <a href="https://linkedin.com" target="_blank" class="btn-term btn-term-out">↗ LinkedIn öffnen</a>
+      <a href="#" class="btn-term btn-term-out">↓ CV herunterladen</a>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center; padding:20px; font-family:var(--mono); font-size:10px; color:var(--ink-lt); letter-spacing:0.14em;">
+  © 2026 PULKIT SHARMA · DOC-REF: PS-2026-PROFILE-R1 · REV.1 · LEIPZIG, DE
+</div>
+
+<script>
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.style.boxShadow = window.scrollY > 10 ? '0 2px 20px rgba(0,0,0,0.3)' : '';
+});
+
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      revealObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll('.tl-item').forEach((el, i) => {
+  el.style.transitionDelay = i * 0.08 + 's';
+  revealObs.observe(el);
+});
+
+const barObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.querySelectorAll('.tool-fill[data-w]').forEach(bar => {
+        setTimeout(() => { bar.style.width = bar.dataset.w; }, 100);
+      });
+      barObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.2 });
+document.querySelectorAll('#toolGrid, #langPanel').forEach(el => barObs.observe(el));
+</script>
+</body>
+</html>
